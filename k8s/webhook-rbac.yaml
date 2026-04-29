@@ -1,7 +1,7 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: cost-enforcer-webhook
+  name: llm-budget-enforcer-webhook
 rules:
   # Read namespace labels to decide whether injection is enabled.
   - apiGroups: [""]
@@ -11,12 +11,12 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: cost-enforcer-webhook
+  name: llm-budget-enforcer-webhook
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: cost-enforcer-webhook
+  name: llm-budget-enforcer-webhook
 subjects:
   - kind: ServiceAccount
-    name: cost-enforcer-webhook
-    namespace: cost-enforcer
+    name: llm-budget-enforcer-webhook
+    namespace: llm-budget-enforcer

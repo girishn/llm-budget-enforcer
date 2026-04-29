@@ -1,12 +1,12 @@
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingWebhookConfiguration
 metadata:
-  name: cost-enforcer
+  name: llm-budget-enforcer
   annotations:
     # If using cert-manager, replace caBundle below with:
-    # cert-manager.io/inject-ca-from: cost-enforcer/cost-enforcer-webhook-cert
+    # cert-manager.io/inject-ca-from: llm-budget-enforcer/llm-budget-enforcer-webhook-cert
 webhooks:
-  - name: sidecar.cost-enforcer.io
+  - name: sidecar.llm-budget-enforcer.io
     admissionReviewVersions: ["v1"]
     sideEffects: None
     # Never block pod creation — if the webhook is down, pods start without the sidecar.
@@ -14,7 +14,7 @@ webhooks:
     # Only inject into namespaces explicitly opted in.
     namespaceSelector:
       matchLabels:
-        cost-enforcer/inject: enabled
+        llm-budget-enforcer/inject: enabled
     rules:
       - apiGroups: [""]
         apiVersions: ["v1"]
@@ -23,8 +23,8 @@ webhooks:
         scope: Namespaced
     clientConfig:
       service:
-        name: cost-enforcer-webhook
-        namespace: cost-enforcer
+        name: llm-budget-enforcer-webhook
+        namespace: llm-budget-enforcer
         port: 443
         path: /mutate
       # Base64-encoded CA cert that signed the webhook's TLS certificate.

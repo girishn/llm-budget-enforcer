@@ -20,8 +20,8 @@ def main() -> None:
     tag = os.environ.get("TAG", "latest")
 
     images = [
-        ("cost-enforcer-proxy", "Dockerfile"),
-        ("cost-enforcer-webhook", "webhook/Dockerfile"),
+        ("llm-budget-enforcer-proxy", "Dockerfile"),
+        ("llm-budget-enforcer-webhook", "webhook/Dockerfile"),
     ]
 
     for name, dockerfile in images:

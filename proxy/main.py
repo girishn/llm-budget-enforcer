@@ -76,7 +76,7 @@ def _publish_breach(state: dict, budget: int):
         }),
     )
     cw.put_metric_data(
-        Namespace="CostEnforcer",
+        Namespace="LlmBudgetEnforcer",
         MetricData=[{
             "MetricName": "BudgetBreach",
             "Dimensions": [
@@ -90,7 +90,7 @@ def _publish_breach(state: dict, budget: int):
 
 def _emit_token_metric(tokens: int):
     cw.put_metric_data(
-        Namespace="CostEnforcer",
+        Namespace="LlmBudgetEnforcer",
         MetricData=[{
             "MetricName": "TokensConsumed",
             "Dimensions": [{"Name": "TeamId", "Value": TEAM_ID}],

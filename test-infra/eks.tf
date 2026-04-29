@@ -18,7 +18,7 @@ module "eks" {
     support_type = "EXTENDED"
   }
 
-  # EKS Pod Identity agent — required for the cost-enforcer sidecar
+  # EKS Pod Identity agent — required for the llm-budget-enforcer sidecar
   cluster_addons = {
     coredns = {
       most_recent = true

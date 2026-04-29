@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Tear down all cost-enforcer resources in reverse order.
+"""Tear down all llm-budget-enforcer resources in reverse order.
 
   1  Delete E2E test Kubernetes resources (test-pods/k8s/)
   2  Destroy test-pods Terraform (Pod Identity association)
-  3  Delete cost-enforcer Kubernetes resources (k8s/)
+  3  Delete llm-budget-enforcer Kubernetes resources (k8s/)
   4  Destroy main Terraform (DynamoDB, SNS, CloudWatch, IAM)
   5  Destroy EKS cluster (test-infra/)                           --all only
   6  Destroy bootstrap state bucket                              --all only
@@ -85,13 +85,13 @@ def tf_destroy(tf_dir: Path, extra_vars: list[str] | None = None) -> None:
 
 def step_delete_e2e_k8s() -> None:
     header("Step 1 — Delete E2E test Kubernetes resources")
-    rc = kubectl("get", "namespace", "cost-enforcer-test")
+    rc = kubectl("get", "namespace", "llm-budget-enforcer-test")
     if rc != 0:
-        print("  Namespace cost-enforcer-test not found — skipping.")
+        print("  Namespace llm-budget-enforcer-test not found — skipping.")
         return
     kubectl("delete", "-k", str(ROOT / "test-pods" / "k8s"), "--ignore-not-found")
-    kubectl("delete", "job", "bedrock-proxy-e2e", "-n", "cost-enforcer-test", "--ignore-not-found")
-    kubectl("delete", "namespace", "cost-enforcer-test", "--ignore-not-found")
+    kubectl("delete", "job", "bedrock-proxy-e2e", "-n", "llm-budget-enforcer-test", "--ignore-not-found")
+    kubectl("delete", "namespace", "llm-budget-enforcer-test", "--ignore-not-found")
 
 
 def step_destroy_e2e_tf() -> None:
@@ -106,14 +106,14 @@ def step_destroy_e2e_tf() -> None:
 
 
 def step_delete_k8s() -> None:
-    header("Step 3 — Delete cost-enforcer Kubernetes resources")
-    rc = kubectl("get", "namespace", "cost-enforcer")
+    header("Step 3 — Delete llm-budget-enforcer Kubernetes resources")
+    rc = kubectl("get", "namespace", "llm-budget-enforcer")
     if rc != 0:
-        print("  Namespace cost-enforcer not found — skipping.")
+        print("  Namespace llm-budget-enforcer not found — skipping.")
         return
-    kubectl("delete", "mutatingwebhookconfiguration", "cost-enforcer", "--ignore-not-found")
+    kubectl("delete", "mutatingwebhookconfiguration", "llm-budget-enforcer", "--ignore-not-found")
     kubectl("delete", "-k", str(ROOT / "k8s"), "--ignore-not-found")
-    kubectl("delete", "secret", "cost-enforcer-webhook-tls", "-n", "cost-enforcer", "--ignore-not-found")
+    kubectl("delete", "secret", "llm-budget-enforcer-webhook-tls", "-n", "llm-budget-enforcer", "--ignore-not-found")
 
 
 def step_destroy_infra() -> None:
@@ -145,7 +145,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    print("This will delete cost-enforcer Kubernetes resources and AWS infrastructure.")
+    print("This will delete llm-budget-enforcer Kubernetes resources and AWS infrastructure.")
     if args.all:
         print("--all flag set: EKS cluster (test-infra/) will also be destroyed.")
     try:

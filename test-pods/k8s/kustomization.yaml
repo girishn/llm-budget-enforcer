@@ -7,6 +7,6 @@ resources:
   - job.yaml
 
 images:
-  - name: cost-enforcer-test-client
-    newName: 603974305345.dkr.ecr.us-east-1.amazonaws.com/cost-enforcer-test-client
+  - name: llm-budget-enforcer-test-client
+    newName: llm-budget-enforcer-test-client
     newTag: latest

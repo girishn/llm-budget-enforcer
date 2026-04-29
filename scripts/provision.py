@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end provisioning for cost-enforcer.
+"""End-to-end provisioning for llm-budget-enforcer.
 
 Runs every step in the correct order:
 
@@ -88,8 +88,8 @@ def step_bootstrap() -> None:
     run("terraform", "init", cwd=ROOT / "bootstrap")
     run(
         "terraform", "apply", "-auto-approve",
-        "-var=name_prefix=cost-enforcer",
-        '-var=tags={"project":"cost-enforcer"}',
+        "-var=name_prefix=llm-budget-enforcer",
+        '-var=tags={"project":"llm-budget-enforcer"}',
         cwd=ROOT / "bootstrap",
     )
 
@@ -121,8 +121,8 @@ def step_build(registry: str) -> None:
     import os
     env = {**os.environ, "REGISTRY": registry}
     run("uv", "run", "scripts/docker_build.py", cwd=ROOT, env=env)
-    run("docker", "push", f"{registry}cost-enforcer-proxy:latest", cwd=ROOT)
-    run("docker", "push", f"{registry}cost-enforcer-webhook:latest", cwd=ROOT)
+    run("docker", "push", f"{registry}llm-budget-enforcer-proxy:latest", cwd=ROOT)
+    run("docker", "push", f"{registry}llm-budget-enforcer-webhook:latest", cwd=ROOT)
 
 
 def step_deploy(registry: str) -> None:
@@ -167,11 +167,11 @@ def step_e2e(registry: str, region: str) -> None:
     import os
     run(
         "docker", "build",
-        "-t", f"{registry}cost-enforcer-test-client:latest",
+        "-t", f"{registry}llm-budget-enforcer-test-client:latest",
         "test-pods/client/",
         cwd=ROOT,
     )
-    run("docker", "push", f"{registry}cost-enforcer-test-client:latest", cwd=ROOT)
+    run("docker", "push", f"{registry}llm-budget-enforcer-test-client:latest", cwd=ROOT)
 
     # 7d: apply test-pods k8s manifests
     print("\n--- 7d: Applying test-pods Kubernetes manifests ---")
@@ -180,10 +180,10 @@ def step_e2e(registry: str, region: str) -> None:
 
     print("\n--- E2E setup complete ---")
     print("To run the test job:")
-    print("  kubectl delete job bedrock-proxy-e2e -n cost-enforcer-test --ignore-not-found")
+    print("  kubectl delete job bedrock-proxy-e2e -n llm-budget-enforcer-test --ignore-not-found")
     print(f"  REGISTRY={registry.rstrip('/')} uv run scripts/deploy.py --test-pods")
-    print("  kubectl wait --for=condition=complete job/bedrock-proxy-e2e -n cost-enforcer-test --timeout=300s")
-    print("  kubectl logs job/bedrock-proxy-e2e -n cost-enforcer-test -c test-client")
+    print("  kubectl wait --for=condition=complete job/bedrock-proxy-e2e -n llm-budget-enforcer-test --timeout=300s")
+    print("  kubectl logs job/bedrock-proxy-e2e -n llm-budget-enforcer-test -c test-client")
 
 
 # ---------------------------------------------------------------------------
@@ -220,8 +220,8 @@ def main() -> None:
         step_e2e(registry, region)
 
     header("Provisioning complete")
-    print("Cost Enforcer is running. Label any namespace to enable injection:")
-    print("  kubectl label namespace <ns> cost-enforcer/inject=enabled")
+    print("LLM Budget Enforcer is running. Label any namespace to enable injection:")
+    print("  kubectl label namespace <ns> llm-budget-enforcer/inject=enabled")
 
 
 if __name__ == "__main__":

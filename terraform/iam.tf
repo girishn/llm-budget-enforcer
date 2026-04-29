@@ -9,13 +9,13 @@ variable "eks_cluster_name" {
 variable "k8s_namespace" {
   description = "Kubernetes namespace the enforcer sidecar runs in"
   type        = string
-  default     = "cost-enforcer"
+  default     = "llm-budget-enforcer"
 }
 
 variable "k8s_service_account" {
   description = "Kubernetes service account name for the enforcer sidecar"
   type        = string
-  default     = "cost-enforcer"
+  default     = "llm-budget-enforcer"
 }
 
 # ── Trust policy ─────────────────────────────────────────────────────────────
@@ -70,7 +70,7 @@ data "aws_iam_policy_document" "enforcer" {
     condition {
       test     = "StringEquals"
       variable = "cloudwatch:namespace"
-      values   = ["CostEnforcer"]
+      values   = ["LlmBudgetEnforcer"]
     }
   }
 

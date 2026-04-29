@@ -4,7 +4,7 @@ A Kubernetes sidecar proxy that enforces per-session token budgets on LLM API ca
 
 ## Why
 
-When running AI agents at scale, a single runaway session can consume thousands of dollars of API quota before anyone notices. Cost Enforcer intercepts every LLM call at the network layer, counts tokens in real time, and hard-stops sessions that exceed their budget — without touching application code.
+When running AI agents at scale, a single runaway session can consume thousands of dollars of API quota before anyone notices. LLM Budget Enforcer intercepts every LLM call at the network layer, counts tokens in real time, and hard-stops sessions that exceed their budget — without touching application code.
 
 ## How it works
 
@@ -20,7 +20,7 @@ Running pod
 │  App container                        │
 │    │  LLM API calls (localhost:8080)  │
 │    ▼                                  │
-│  Proxy sidecar (cost-enforcer)        │
+│  Proxy sidecar (llm-budget-enforcer)        │
 │    │  count tokens (tiktoken)         │
 │    │  check budget (DynamoDB)         │
 │    ├── within budget ──► forward      │
@@ -87,7 +87,7 @@ This runs all steps in order:
 | 2 | Spin up EKS test cluster (`test-infra/`) — ~15 min |
 | 3 | Provision AWS infrastructure: DynamoDB, SNS, CloudWatch, IAM |
 | 4 | Create ECR repos + Docker login |
-| 5 | Build and push `cost-enforcer-proxy` and `cost-enforcer-webhook` |
+| 5 | Build and push `llm-budget-enforcer-proxy` and `llm-budget-enforcer-webhook` |
 | 6 | Deploy to Kubernetes + generate TLS cert for the webhook |
 | 7 | E2E test setup: Pod Identity, test budget record, test-client image, test Job |
 
@@ -114,7 +114,7 @@ uv run scripts/destroy.py --all  # full teardown including EKS cluster
 ### Enable injection on a namespace
 
 ```bash
-kubectl label namespace my-namespace cost-enforcer/inject=enabled
+kubectl label namespace my-namespace llm-budget-enforcer/inject=enabled
 ```
 
 Any new pod in that namespace will have the proxy sidecar injected automatically.
@@ -127,7 +127,7 @@ Write budget records to DynamoDB for each team or session you want to cap:
 
 ```bash
 aws dynamodb put-item \
-  --table-name cost-enforcer-ai-cost-budgets \
+  --table-name llm-budget-enforcer-ai-cost-budgets \
   --item '{
     "team_id":      {"S": "my-team"},
     "token_budget": {"N": "100000"},
@@ -153,15 +153,15 @@ The E2E test validates the full pipeline: namespace label → webhook injects si
 
 ```bash
 # Delete any previous run (Jobs are immutable)
-kubectl delete job bedrock-proxy-e2e -n cost-enforcer-test --ignore-not-found
+kubectl delete job bedrock-proxy-e2e -n llm-budget-enforcer-test --ignore-not-found
 
 # Re-deploy test manifests and run
 REGISTRY=<account>.dkr.ecr.us-east-1.amazonaws.com uv run scripts/deploy.py --test-pods
 
 kubectl wait --for=condition=complete job/bedrock-proxy-e2e \
-  -n cost-enforcer-test --timeout=300s
+  -n llm-budget-enforcer-test --timeout=300s
 
-kubectl logs job/bedrock-proxy-e2e -n cost-enforcer-test -c test-client
+kubectl logs job/bedrock-proxy-e2e -n llm-budget-enforcer-test -c test-client
 ```
 
 Expected output:
@@ -175,8 +175,8 @@ All phases PASSED.
 
 Inspect proxy state after the run:
 ```bash
-POD=$(kubectl get pod -n cost-enforcer-test -l app=e2e-test -o name | head -1)
-kubectl exec -n cost-enforcer-test $POD -c cost-enforcer-proxy -- cat /var/enforcer/state.json
+POD=$(kubectl get pod -n llm-budget-enforcer-test -l app=e2e-test -o name | head -1)
+kubectl exec -n llm-budget-enforcer-test $POD -c llm-budget-enforcer-proxy -- cat /var/enforcer/state.json
 ```
 
 Expected: `{"tokens_used": <N>, "status": "terminated", "calls": <N>}`
@@ -204,8 +204,8 @@ uv sync
 
 # Configure
 export ENFORCER_UPSTREAM_URL=https://api.openai.com
-export ENFORCER_DYNAMODB_TABLE=cost-enforcer-ai-cost-budgets
-export ENFORCER_SNS_TOPIC_ARN=arn:aws:sns:ap-southeast-2:<account>:cost-enforcer-budget-alerts
+export ENFORCER_DYNAMODB_TABLE=llm-budget-enforcer-ai-cost-budgets
+export ENFORCER_SNS_TOPIC_ARN=arn:aws:sns:ap-southeast-2:<account>:llm-budget-enforcer-budget-alerts
 export ENFORCER_STATE_PATH=/tmp/enforcer-state.json
 
 # Start
@@ -258,7 +258,7 @@ AWS calls in tests are mocked with [moto](https://github.com/getmoto/moto) — n
 ### Team ID resolution
 
 The webhook sets `TEAM_ID` on the injected sidecar using this priority order:
-1. Pod annotation `cost-enforcer/team-id`
+1. Pod annotation `llm-budget-enforcer/team-id`
 2. Pod label `app`
 3. Pod `generateName` (prefix before the trailing `-`)
 

@@ -1,4 +1,4 @@
-"""Mutating Admission Webhook — injects the cost-enforcer proxy sidecar into pods.
+"""Mutating Admission Webhook — injects the llm-budget-enforcer proxy sidecar into pods.
 
 Listens on HTTPS :8443 at /mutate. Injects the proxy container + an emptyDir
 volume into any pod that doesn't already have the sidecar. Never denies admission.
@@ -19,7 +19,7 @@ DYNAMODB_TABLE  = os.environ["ENFORCER_DYNAMODB_TABLE"]
 SNS_TOPIC_ARN   = os.environ["ENFORCER_SNS_TOPIC_ARN"]
 STATE_PATH      = os.environ.get("ENFORCER_STATE_PATH", "/var/enforcer/state.json")
 AWS_REGION      = os.environ.get("ENFORCER_AWS_REGION", "us-east-1")
-SIDECAR_NAME    = "cost-enforcer-proxy"
+SIDECAR_NAME    = "llm-budget-enforcer-proxy"
 STATE_VOLUME    = "enforcer-state"
 
 
@@ -32,7 +32,7 @@ def _team_id(pod_meta: dict) -> str:
     annotations = pod_meta.get("annotations") or {}
     labels      = pod_meta.get("labels") or {}
     return (
-        annotations.get("cost-enforcer/team-id")
+        annotations.get("llm-budget-enforcer/team-id")
         or labels.get("app")
         or pod_meta.get("generateName", "unknown").rstrip("-")
     )

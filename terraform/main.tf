@@ -41,7 +41,7 @@ resource "aws_sns_topic_subscription" "email_alerts" {
 }
 
 resource "aws_cloudwatch_log_group" "enforcer" {
-  name              = "/cost-enforcer/${var.name_prefix}"
+  name              = "/llm-budget-enforcer/${var.name_prefix}"
   retention_in_days = 30
   tags              = var.tags
 }
@@ -51,7 +51,7 @@ resource "aws_cloudwatch_metric_alarm" "breach_rate" {
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 1
   metric_name         = "BudgetBreach"
-  namespace           = "CostEnforcer"
+  namespace           = "LlmBudgetEnforcer"
   period              = 300
   statistic           = "Sum"
   threshold           = 3

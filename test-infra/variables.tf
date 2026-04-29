@@ -7,7 +7,7 @@ variable "region" {
 variable "cluster_name" {
   description = "EKS cluster name"
   type        = string
-  default     = "cost-enforcer-test"
+  default     = "llm-budget-enforcer-test"
 }
 
 variable "cluster_version" {
@@ -49,5 +49,5 @@ variable "node_desired" {
 variable "tags" {
   description = "Tags applied to every resource"
   type        = map(string)
-  default     = { purpose = "cost-enforcer-test" }
+  default     = { purpose = "llm-budget-enforcer-test" }
 }

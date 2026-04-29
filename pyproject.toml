@@ -1,5 +1,5 @@
 [project]
-name = "cost-enforcer"
+name = "llm-budget-enforcer"
 version = "0.1.0"
 description = "Kubernetes sidecar proxy that enforces per-session token budgets on LLM API calls"
 readme = "README.md"

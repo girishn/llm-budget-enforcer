@@ -9,7 +9,7 @@
 # ── Overrides (optional — defaults shown) ────────────────────────────────────
 
 # region          = "ap-southeast-2"
-# cluster_name    = "cost-enforcer-test"
+# cluster_name    = "llm-budget-enforcer-test"
 # cluster_version = "1.32"
 # vpc_cidr        = "10.0.0.0/16"
 # instance_type   = "t3.medium"
@@ -18,7 +18,7 @@
 # node_desired    = 2
 
 tags = {
-  project     = "cost-enforcer"
+  project     = "llm-budget-enforcer"
   environment = "test"
   managed_by  = "terraform"
 }

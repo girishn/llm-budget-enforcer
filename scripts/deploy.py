@@ -65,13 +65,13 @@ def patch_sidecar_image_env(deployment_yaml: Path, registry: str, tag: str) -> N
         if stripped.startswith("- name: SIDECAR_IMAGE"):
             in_sidecar_name = True
         elif in_sidecar_name and stripped.startswith("value:"):
-            line = f"{prefix}value: \"{registry}/cost-enforcer-proxy:{tag}\"\n"
+            line = f"{prefix}value: \"{registry}/llm-budget-enforcer-proxy:{tag}\"\n"
             in_sidecar_name = False
         elif stripped.startswith("- name:"):
             in_sidecar_name = False
         patched.append(line)
     deployment_yaml.write_text("".join(patched))
-    print(f"  SIDECAR_IMAGE -> {registry}/cost-enforcer-proxy:{tag}")
+    print(f"  SIDECAR_IMAGE -> {registry}/llm-budget-enforcer-proxy:{tag}")
 
 
 def kubectl_apply(kustomize_dir: Path) -> None:
@@ -96,13 +96,13 @@ def main() -> None:
     if args.test_pods:
         kdir = ROOT / "test-pods" / "k8s"
         print(f"Patching {kdir / 'kustomization.yaml'} ...")
-        patch_kustomization(kdir, registry, tag, ["cost-enforcer-test-client"])
+        patch_kustomization(kdir, registry, tag, ["llm-budget-enforcer-test-client"])
         print(f"Applying {kdir} ...")
         kubectl_apply(kdir)
     else:
         kdir = ROOT / "k8s"
         print(f"Patching {kdir / 'kustomization.yaml'} ...")
-        patch_kustomization(kdir, registry, tag, ["cost-enforcer-proxy", "cost-enforcer-webhook"])
+        patch_kustomization(kdir, registry, tag, ["llm-budget-enforcer-proxy", "llm-budget-enforcer-webhook"])
         print(f"Patching SIDECAR_IMAGE in webhook-deployment.yaml ...")
         patch_sidecar_image_env(kdir / "webhook-deployment.yaml", registry, tag)
         print(f"Applying {kdir} ...")

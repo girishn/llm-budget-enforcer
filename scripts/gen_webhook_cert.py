@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a self-signed TLS certificate for the cost-enforcer webhook.
+"""Generate a self-signed TLS certificate for the llm-budget-enforcer webhook.
 
 Creates a self-signed CA, issues a server cert with the correct SANs (DNS names
 + webhook pod IP), stores both in a Kubernetes Secret, then patches the
@@ -34,10 +34,10 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
-NAMESPACE    = "cost-enforcer"
-SERVICE_NAME = "cost-enforcer-webhook"
-SECRET_NAME  = "cost-enforcer-webhook-tls"
-WEBHOOK_CFG  = "cost-enforcer"
+NAMESPACE    = "llm-budget-enforcer"
+SERVICE_NAME = "llm-budget-enforcer-webhook"
+SECRET_NAME  = "llm-budget-enforcer-webhook-tls"
+WEBHOOK_CFG  = "llm-budget-enforcer"
 POD_PORT     = 8443
 
 DNS_SANS = [
@@ -60,7 +60,7 @@ def _key_pem(key: rsa.RSAPrivateKey) -> bytes:
 
 def _gen_ca() -> tuple[rsa.RSAPrivateKey, x509.Certificate]:
     key = _gen_key()
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "cost-enforcer-ca")])
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "llm-budget-enforcer-ca")])
     now = datetime.datetime.now(datetime.timezone.utc)
     cert = (
         x509.CertificateBuilder()

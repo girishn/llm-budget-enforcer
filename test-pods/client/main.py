@@ -1,5 +1,5 @@
 """
-E2E test client for cost-enforcer proxy injection.
+E2E test client for llm-budget-enforcer proxy injection.
 
 Phase (a) — direct Bedrock call (~20 tokens, $0.00001)
   Confirms: Pod Identity works, Bedrock reachable, IAM policy correct.
@@ -113,7 +113,7 @@ def shutdown_proxy() -> None:
 
 
 def main() -> None:
-    print(f"cost-enforcer e2e — team={TEAM_ID}  model={MODEL_ID}  max_tokens={MAX_TOKENS}")
+    print(f"llm-budget-enforcer e2e — team={TEAM_ID}  model={MODEL_ID}  max_tokens={MAX_TOKENS}")
     wait_for_proxy()
     phase_a_direct_bedrock()
     phase_b_proxy_call()

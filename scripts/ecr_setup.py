@@ -23,9 +23,9 @@ from botocore.exceptions import ClientError
 REGION = boto3.session.Session().region_name or "us-east-1"
 
 REPOSITORIES = [
-    "cost-enforcer-proxy",
-    "cost-enforcer-webhook",
-    "cost-enforcer-test-client",
+    "llm-budget-enforcer-proxy",
+    "llm-budget-enforcer-webhook",
+    "llm-budget-enforcer-test-client",
 ]
 
 
@@ -81,7 +81,7 @@ def main() -> None:
     print(f"\nREGISTRY={registry}/")
     print("\nRun builds with:")
     print(f"  REGISTRY={registry}/ uv run scripts/docker_build.py")
-    print(f"  REGISTRY={registry}/ docker build -t {registry}/cost-enforcer-test-client:latest test-pods/client/")
+    print(f"  REGISTRY={registry}/ docker build -t {registry}/llm-budget-enforcer-test-client:latest test-pods/client/")
 
 
 if __name__ == "__main__":

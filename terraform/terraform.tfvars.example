@@ -3,8 +3,8 @@
 
 # ── Required ──────────────────────────────────────────────────────────────────
 
-name_prefix      = "cost-enforcer"
-eks_cluster_name = "cost-enforcer-test"   # from: terraform output cluster_name (test-infra/)
+name_prefix      = "llm-budget-enforcer"
+eks_cluster_name = "llm-budget-enforcer-test"   # from: terraform output cluster_name (test-infra/)
 
 alert_emails = [
   "you@example.com",
@@ -20,12 +20,12 @@ team_budgets = {
 # ── Tagging ───────────────────────────────────────────────────────────────────
 
 tags = {
-  project     = "cost-enforcer"
+  project     = "llm-budget-enforcer"
   environment = "test"
   managed_by  = "terraform"
 }
 
 # ── Overrides (optional — defaults shown) ────────────────────────────────────
 
-# k8s_namespace       = "cost-enforcer"
-# k8s_service_account = "cost-enforcer"
+# k8s_namespace       = "llm-budget-enforcer"
+# k8s_service_account = "llm-budget-enforcer"
