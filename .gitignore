@@ -35,3 +35,6 @@ crash.*.log
 # Claude Code local config
 .claude/
 .mcp.json
+
+# Blog post drafts (not part of the repo)
+blog/

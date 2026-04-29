@@ -1,6 +1,8 @@
 import asyncio
 import json
+import logging
 import os
+import signal
 import time
 from pathlib import Path
 
@@ -8,16 +10,18 @@ import boto3
 import httpx
 import tiktoken
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response
 
 app = FastAPI()
+log = logging.getLogger(__name__)
 
 # ── config ────────────────────────────────────────────────────────────────────
-BUDGET_TABLE   = os.environ["BUDGET_TABLE"]          # DynamoDB table name
+BUDGET_TABLE   = os.environ["BUDGET_TABLE"]
 SNS_TOPIC_ARN  = os.environ["SNS_TOPIC_ARN"]
 TEAM_ID        = os.environ["TEAM_ID"]               # injected by webhook
 SESSION_ID     = os.environ.get("SESSION_ID", "default")
-STATE_FILE     = Path("/var/enforcer/state.json")
+UPSTREAM_URL   = os.environ.get("ENFORCER_UPSTREAM_URL", "https://api.openai.com")
+STATE_FILE     = Path(os.environ.get("ENFORCER_STATE_PATH", "/var/enforcer/state.json"))
 
 dynamo      = boto3.resource("dynamodb")
 sns         = boto3.client("sns")
@@ -31,7 +35,7 @@ def _load_state() -> dict:
         return json.loads(STATE_FILE.read_text())
     return {"tokens_used": 0, "status": "active", "calls": 0}
 
-def _save_state(s: dict):
+def _save_state(s: dict) -> None:
     STATE_FILE.write_text(json.dumps(s))
 
 def _get_budget() -> int:
@@ -63,7 +67,7 @@ def _count_response_tokens(body: dict) -> int:
         or usage.get("inputTokens", 0) + usage.get("outputTokens", 0)
     )
 
-def _publish_breach(state: dict, budget: int):
+def _publish_breach(state: dict, budget: int) -> None:
     sns.publish(
         TopicArn=SNS_TOPIC_ARN,
         Subject=f"Budget breach: {TEAM_ID}/{SESSION_ID}",
@@ -88,7 +92,7 @@ def _publish_breach(state: dict, budget: int):
         }],
     )
 
-def _emit_token_metric(tokens: int):
+def _emit_token_metric(tokens: int) -> None:
     cw.put_metric_data(
         Namespace="LlmBudgetEnforcer",
         MetricData=[{
@@ -99,11 +103,11 @@ def _emit_token_metric(tokens: int):
         }],
     )
 
-# ── proxy endpoint ────────────────────────────────────────────────────────────
+# ── proxy endpoint (OpenAI-compatible) ───────────────────────────────────────
 @app.post("/v1/{path:path}")
-async def proxy(path: str, request: Request):
+async def proxy(path: str, request: Request) -> Response:
     state  = _load_state()
-    budget = _get_budget()          # cached — add TTL cache in production
+    budget = _get_budget()
 
     if state["status"] == "terminated":
         raise HTTPException(status_code=429, detail={
@@ -127,8 +131,7 @@ async def proxy(path: str, request: Request):
             "budget":   budget,
         })
 
-    # forward to upstream LLM
-    target_url = f"https://api.openai.com/v1/{path}"  # swap per provider
+    target_url = f"{UPSTREAM_URL}/v1/{path}"
     headers    = {k: v for k, v in request.headers.items()
                   if k.lower() not in ("host", "content-length")}
 
@@ -139,22 +142,28 @@ async def proxy(path: str, request: Request):
     try:
         resp_body   = upstream.json()
         actual_toks = _count_response_tokens(resp_body)
-    except Exception:
-        actual_toks = estimate     # fallback to estimate
+    except (json.JSONDecodeError, ValueError):
+        log.warning("could not parse upstream response as JSON; falling back to estimate")
+        actual_toks = estimate
 
-    state["tokens_used"] += actual_toks
+    state["tokens_used"] += actual_toks or estimate
     state["calls"]        = state.get("calls", 0) + 1
     state["last_call_ts"] = time.time()
 
-    # post-call: did we now breach?
     if state["tokens_used"] >= budget:
         state["status"] = "terminated"
         _publish_breach(state, budget)
 
     _save_state(state)
-    _emit_token_metric(actual_toks)
+    _emit_token_metric(actual_toks or estimate)
 
-    return upstream.json()
+    # forward the upstream status code faithfully (4xx/5xx pass through)
+    return Response(
+        content=upstream.content,
+        status_code=upstream.status_code,
+        headers=dict(upstream.headers),
+        media_type=upstream.headers.get("content-type"),
+    )
 
 
 @app.post("/bedrock/invoke/{model_id:path}")
@@ -260,6 +269,5 @@ def health() -> dict:
 @app.post("/shutdown")
 def shutdown() -> dict:
     """Signal the proxy to exit — used by Job pods so the sidecar terminates with the main container."""
-    import os, signal
     os.kill(os.getpid(), signal.SIGTERM)
     return {"status": "shutting_down"}

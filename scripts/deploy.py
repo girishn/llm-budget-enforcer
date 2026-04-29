@@ -11,6 +11,7 @@ Environment variables:
     TAG       Image tag to deploy (default: latest)
 """
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -46,6 +47,62 @@ def patch_kustomization(kustomize_dir: Path, registry: str, tag: str, images: li
     kustomization.write_text("".join(patched))
     for name in images:
         print(f"  {name} -> {registry}/{name}:{tag}")
+
+
+def _tf_output(tf_dir: Path, key: str) -> str:
+    """Read a single terraform output value; returns empty string if unavailable."""
+    result = subprocess.run(
+        ["terraform", "output", "-json"],
+        cwd=tf_dir, capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        return ""
+    try:
+        return json.loads(result.stdout)[key]["value"]
+    except (KeyError, json.JSONDecodeError):
+        return ""
+
+
+def patch_webhook_aws_env(deployment_yaml: Path, tf_dir: Path) -> None:
+    """Patch ENFORCER_SNS_TOPIC_ARN and ENFORCER_DYNAMODB_TABLE from terraform outputs.
+
+    This keeps real AWS resource identifiers out of the committed YAML while
+    ensuring the webhook always points at the correct live resources.
+    """
+    sns_arn    = _tf_output(tf_dir, "sns_topic_arn")
+    table_name = _tf_output(tf_dir, "dynamodb_table_name")
+    if not sns_arn and not table_name:
+        print("  (no terraform outputs found — skipping AWS env patch)")
+        return
+
+    lines = deployment_yaml.read_text().splitlines(keepends=True)
+    patched: list[str] = []
+    in_env_name: str | None = None
+    for line in lines:
+        stripped = line.lstrip()
+        indent = len(line) - len(stripped)
+        prefix = " " * indent
+        if stripped.startswith("- name: ENFORCER_SNS_TOPIC_ARN"):
+            in_env_name = "SNS"
+        elif stripped.startswith("- name: ENFORCER_DYNAMODB_TABLE"):
+            in_env_name = "DYNAMO"
+        elif stripped.startswith("- name:"):
+            in_env_name = None
+
+        if in_env_name == "SNS" and stripped.startswith("value:") and sns_arn:
+            line = f'{prefix}value: "{sns_arn}"\n'
+            in_env_name = None
+        elif in_env_name == "DYNAMO" and stripped.startswith("value:") and table_name:
+            line = f'{prefix}value: "{table_name}"\n'
+            in_env_name = None
+
+        patched.append(line)
+
+    deployment_yaml.write_text("".join(patched))
+    if sns_arn:
+        print(f"  ENFORCER_SNS_TOPIC_ARN -> {sns_arn}")
+    if table_name:
+        print(f"  ENFORCER_DYNAMODB_TABLE -> {table_name}")
 
 
 def patch_sidecar_image_env(deployment_yaml: Path, registry: str, tag: str) -> None:
@@ -105,6 +162,8 @@ def main() -> None:
         patch_kustomization(kdir, registry, tag, ["llm-budget-enforcer-proxy", "llm-budget-enforcer-webhook"])
         print(f"Patching SIDECAR_IMAGE in webhook-deployment.yaml ...")
         patch_sidecar_image_env(kdir / "webhook-deployment.yaml", registry, tag)
+        print(f"Patching AWS resource env vars from terraform outputs ...")
+        patch_webhook_aws_env(kdir / "webhook-deployment.yaml", ROOT / "terraform")
         print(f"Applying {kdir} ...")
         kubectl_apply(kdir)
         print()

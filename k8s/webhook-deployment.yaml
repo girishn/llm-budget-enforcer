@@ -30,7 +30,7 @@ spec:
             - name: ENFORCER_DYNAMODB_TABLE
               value: "llm-budget-enforcer-ai-cost-budgets"
             - name: ENFORCER_SNS_TOPIC_ARN
-              value: "arn:aws:sns:us-east-1:603974305345:llm-budget-enforcer-budget-alerts"
+              value: "arn:aws:sns:us-east-1:111122223333:llm-budget-enforcer-budget-alerts"
             - name: ENFORCER_STATE_PATH
               value: "/var/enforcer/state.json"
             - name: ENFORCER_AWS_REGION

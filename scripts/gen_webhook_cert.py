@@ -25,6 +25,7 @@ import base64
 import datetime
 import ipaddress
 import json
+import platform
 import subprocess
 import sys
 import time
@@ -211,7 +212,7 @@ def _wait_for_cert_propagation(pod_name: str, expected_ip: str, timeout: int = 1
             ["kubectl", "exec", "-n", NAMESPACE, pod_name, "--",
              _VENV_PYTHON, "-c", check],
             capture_output=True, text=True,
-            env={**__import__("os").environ, "MSYS_NO_PATHCONV": "1"},
+            env={**os.environ, **({"MSYS_NO_PATHCONV": "1"} if platform.system() == "Windows" else {})},
         )
         if result.returncode == 0:
             print("  Secret volume updated on pod.")
