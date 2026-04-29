@@ -1,0 +1,22 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cost-enforcer-webhook
+rules:
+  # Read namespace labels to decide whether injection is enabled.
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cost-enforcer-webhook
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cost-enforcer-webhook
+subjects:
+  - kind: ServiceAccount
+    name: cost-enforcer-webhook
+    namespace: cost-enforcer

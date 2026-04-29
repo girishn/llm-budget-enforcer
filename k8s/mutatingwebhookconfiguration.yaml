@@ -1,0 +1,33 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  name: cost-enforcer
+  annotations:
+    # If using cert-manager, replace caBundle below with:
+    # cert-manager.io/inject-ca-from: cost-enforcer/cost-enforcer-webhook-cert
+webhooks:
+  - name: sidecar.cost-enforcer.io
+    admissionReviewVersions: ["v1"]
+    sideEffects: None
+    # Never block pod creation — if the webhook is down, pods start without the sidecar.
+    failurePolicy: Ignore
+    # Only inject into namespaces explicitly opted in.
+    namespaceSelector:
+      matchLabels:
+        cost-enforcer/inject: enabled
+    rules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+        scope: Namespaced
+    clientConfig:
+      service:
+        name: cost-enforcer-webhook
+        namespace: cost-enforcer
+        port: 443
+        path: /mutate
+      # Base64-encoded CA cert that signed the webhook's TLS certificate.
+      # Run: uv run scripts/gen_webhook_cert.py
+      # Then paste the output here, or use cert-manager to manage this automatically.
+      caBundle: ""

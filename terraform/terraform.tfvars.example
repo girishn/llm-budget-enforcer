@@ -1,0 +1,31 @@
+# Copy this file to terraform.tfvars and fill in the values.
+# terraform.tfvars is gitignored — never commit it.
+
+# ── Required ──────────────────────────────────────────────────────────────────
+
+name_prefix      = "cost-enforcer"
+eks_cluster_name = "cost-enforcer-test"   # from: terraform output cluster_name (test-infra/)
+
+alert_emails = [
+  "you@example.com",
+]
+
+# ── Budget records (managed as code, optional) ────────────────────────────────
+
+team_budgets = {
+  # team-name = { token_budget = <int>, alert_at_pct = <0-100> }
+  my-team = { token_budget = 100000, alert_at_pct = 80 }
+}
+
+# ── Tagging ───────────────────────────────────────────────────────────────────
+
+tags = {
+  project     = "cost-enforcer"
+  environment = "test"
+  managed_by  = "terraform"
+}
+
+# ── Overrides (optional — defaults shown) ────────────────────────────────────
+
+# k8s_namespace       = "cost-enforcer"
+# k8s_service_account = "cost-enforcer"

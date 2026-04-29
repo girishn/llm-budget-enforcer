@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cost-enforcer-webhook
+  namespace: cost-enforcer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cost-enforcer-webhook
+  template:
+    metadata:
+      labels:
+        app: cost-enforcer-webhook
+    spec:
+      serviceAccountName: cost-enforcer-webhook
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: webhook
+          image: cost-enforcer-webhook:latest
+          ports:
+            - containerPort: 8443
+          env:
+            # Image the webhook injects as a sidecar — keep in sync with docker_build.py
+            - name: SIDECAR_IMAGE
+              value: "603974305345.dkr.ecr.us-east-1.amazonaws.com/cost-enforcer-proxy:latest"
+            # Passed through to the injected sidecar's environment
+            - name: ENFORCER_DYNAMODB_TABLE
+              value: "cost-enforcer-ai-cost-budgets"
+            - name: ENFORCER_SNS_TOPIC_ARN
+              value: "arn:aws:sns:us-east-1:603974305345:cost-enforcer-budget-alerts"
+            - name: ENFORCER_STATE_PATH
+              value: "/var/enforcer/state.json"
+            - name: ENFORCER_AWS_REGION
+              value: "us-east-1"
+            # TLS
+            - name: WEBHOOK_TLS_CERT_FILE
+              value: "/tls/tls.crt"
+            - name: WEBHOOK_TLS_KEY_FILE
+              value: "/tls/tls.key"
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8443
+              scheme: HTTPS
+            initialDelaySeconds: 5
+            periodSeconds: 10
+      volumes:
+        - name: tls
+          secret:
+            # Generate with: uv run scripts/gen_webhook_cert.py (run after deploy)
+            secretName: cost-enforcer-webhook-tls
+            optional: true  # allows pod to start before cert exists; container crashloops until cert is created

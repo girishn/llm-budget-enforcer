@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars — never commit terraform.tfvars
+
+# Get enforcer_role_arn from the main terraform module:
+#   cd terraform && terraform output -raw enforcer_role_arn
+enforcer_role_arn = "arn:aws:iam::<account>:role/cost-enforcer-enforcer"
+
+# region           = "us-east-1"
+# eks_cluster_name = "cost-enforcer-test"
+# k8s_namespace    = "cost-enforcer-test"
+# k8s_service_account = "bedrock-test-client"
+
+tags = {
+  project     = "cost-enforcer"
+  environment = "test"
+  managed_by  = "terraform"
+}

@@ -1,0 +1,40 @@
+[project]
+name = "cost-enforcer"
+version = "0.1.0"
+description = "Kubernetes sidecar proxy that enforces per-session token budgets on LLM API calls"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "httpx>=0.28",
+    "tiktoken>=0.8",
+    "boto3>=1.35",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "anyio[trio]>=4.6",
+    "moto[dynamodb,sns]>=5.0",
+    "boto3-stubs[dynamodb,sns]>=1.35",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "cryptography>=43.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["proxy", "webhook"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true

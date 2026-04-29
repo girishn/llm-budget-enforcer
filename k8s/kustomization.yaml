@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - webhook-serviceaccount.yaml
+  - webhook-rbac.yaml
+  - webhook-service.yaml
+  - webhook-deployment.yaml
+  # mutatingwebhookconfiguration.yaml is managed by scripts/gen_webhook_cert.py, not kustomize.
+
+# Override image tags at deploy time:
+#   REGISTRY=123.dkr.ecr.ap-southeast-2.amazonaws.com/
+#   kubectl kustomize k8s/ | sed "s|cost-enforcer-webhook:latest|${REGISTRY}cost-enforcer-webhook:v1.0|g" | kubectl apply -f -
+# Or define overlays in k8s/overlays/production/ for full kustomize image patching.
+images:
+  - name: cost-enforcer-webhook
+    newName: 603974305345.dkr.ecr.us-east-1.amazonaws.com/cost-enforcer-webhook
+    newTag: latest
+  - name: cost-enforcer-proxy
+    newName: 603974305345.dkr.ecr.us-east-1.amazonaws.com/cost-enforcer-proxy
+    newTag: latest

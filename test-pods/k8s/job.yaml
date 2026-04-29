@@ -1,0 +1,39 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bedrock-proxy-e2e
+  namespace: cost-enforcer-test
+spec:
+  ttlSecondsAfterFinished: 3600
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: e2e-test
+    spec:
+      serviceAccountName: bedrock-test-client
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: test-client
+          image: cost-enforcer-test-client:latest
+          env:
+            - name: AWS_REGION
+              value: "us-east-1"
+            - name: BEDROCK_MODEL_ID
+              value: "us.amazon.nova-micro-v1:0"
+            - name: PROXY_URL
+              value: "http://localhost:8080"
+            - name: TEAM_ID
+              value: "e2e-test"
+            - name: MAX_TOKENS
+              value: "10"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
