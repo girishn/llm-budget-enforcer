@@ -8,32 +8,89 @@ When running AI agents at scale, a single runaway session can consume thousands 
 
 ## How it works
 
+When a pod is created in a labelled namespace, the admission webhook injects the proxy sidecar before the pod is scheduled. The proxy then intercepts every LLM API call at runtime.
+
+```mermaid
+flowchart TD
+    A[kubectl apply / Helm / ArgoCD] -->|AdmissionReview| B[Kubernetes API Server]
+    B -->|HTTPS POST /mutate| C[LLM Budget Enforcer Webhook]
+    C -->|JSON Patch: add sidecar container| B
+    B --> D[Pod starts with 2 containers]
+
+    subgraph pod[Running Pod]
+      direction LR
+      APP[App Container<br>points at localhost:8080]
+      PROXY[Proxy Sidecar<br>llm-budget-enforcer:8080]
+      APP -->|LLM API call| PROXY
+      PROXY -->|within budget| UPSTREAM[Upstream LLM API<br>Bedrock / OpenAI]
+      PROXY -->|over budget| ERR[429 Too Many Requests]
+    end
+
+    D --> pod
 ```
-Pod creation
-    │
-    ▼
-Admission Webhook ──► injects proxy sidecar into pod spec
-    │
-    ▼
-Running pod
-┌───────────────────────────────────────┐
-│  App container                        │
-│    │  LLM API calls (localhost:8080)  │
-│    ▼                                  │
-│  Proxy sidecar (llm-budget-enforcer)        │
-│    │  count tokens (tiktoken)         │
-│    │  check budget (DynamoDB)         │
-│    ├── within budget ──► forward      │
-│    └── over budget   ──► 429          │
-└───────────────────────────────────────┘
-         │
-         ▼
-    SNS alert + CloudWatch metrics
+
+For every request the proxy checks the budget **before** forwarding — blocking calls that would exceed the limit before they reach the upstream API.
+
+```mermaid
+sequenceDiagram
+    participant App as App Container
+    participant Proxy as Proxy Sidecar
+    participant DDB as DynamoDB
+    participant LLM as Upstream LLM
+
+    App->>Proxy: POST /v1/chat/completions
+    Proxy->>Proxy: Load local state (tokens_used)
+    Proxy->>DDB: GetItem(team_id) → token_budget
+    Proxy->>Proxy: Estimate prompt tokens (tiktoken)
+    alt tokens_used + estimate > budget
+        Proxy-->>App: 429 Too Many Requests
+    else within budget
+        Proxy->>LLM: Forward request
+        LLM-->>Proxy: Response + usage stats
+        Proxy->>Proxy: Count actual tokens from response
+        Proxy->>Proxy: Update state file
+        Proxy-->>App: Forward response
+    end
 ```
 
 Application containers point their LLM client at `http://localhost:8080` instead of the upstream API. The proxy forwards compliant requests transparently and returns `429 Too Many Requests` once a session's token budget is exhausted.
 
 Pod creation is never blocked — the webhook uses `failurePolicy: Ignore`, so if the webhook is unavailable, pods start normally without the sidecar.
+
+## Architecture
+
+```mermaid
+graph TB
+    subgraph k8s[Kubernetes Cluster]
+        MWC[MutatingWebhookConfiguration]
+        WH[Webhook Server<br>FastAPI on :8443]
+        NS[Labelled Namespace<br>llm-budget-enforcer/inject=enabled]
+        POD[Pod<br>App + Proxy Sidecar]
+    end
+
+    subgraph aws[AWS Services]
+        DDB[(DynamoDB<br>Budget Records)]
+        SNS[SNS Topic<br>Budget Alerts]
+        CW[CloudWatch<br>Metrics + Alarms]
+        ECR[ECR<br>Container Images]
+        EKS_PI[EKS Pod Identity<br>Short-lived credentials]
+    end
+
+    subgraph tf[Terraform]
+        INFRA[IAM Role · DynamoDB<br>SNS · CloudWatch]
+        EI[Pod Identity Association<br>SA → IAM Role]
+    end
+
+    NS -->|triggers injection| MWC
+    MWC -->|intercepts pod CREATE| WH
+    WH -->|inject sidecar spec| POD
+    POD -->|budget check| DDB
+    POD -->|breach alert| SNS
+    POD -->|metrics| CW
+    ECR -->|pull images| POD
+    EKS_PI -->|AWS credentials| POD
+    tf -->|provisions| aws
+```
 
 ## Repository layout
 
